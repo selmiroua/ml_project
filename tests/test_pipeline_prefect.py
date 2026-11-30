@@ -224,3 +224,21 @@ def test_flows_registry():
         "clean",
         "all",
     }
+
+
+# ---------- Cas limites supplémentaires ----------
+def test_run_cmd_raises_on_failure():
+    import pytest
+
+    with pytest.raises(pp.subprocess.CalledProcessError):
+        pp.run_cmd(["false"])
+
+
+def test_task_predict_empty_input(tmp_path):
+    class Empty:
+        def predict(self, X):
+            return []
+
+    out = tmp_path / "p.csv"
+    assert pp.task_predict.fn(Empty(), "X", str(out)) == []
+    assert out.read_text().split() == ["prediction"]

@@ -171,3 +171,49 @@ def test_predict(tmp_path):
 def test_predict_missing_model(tmp_path):
     with pytest.raises(FileNotFoundError):
         mp.predict(np.zeros((1, 3)), str(tmp_path / "absent.joblib"))
+
+
+# ---------- Cas limites supplémentaires ----------
+class _Perfect:
+    def predict(self, X):
+        return np.array([1, 0, 1, 0])
+
+
+def test_encode_data_single_row():
+    df = mp.encode_data(mp.clean_data(make_df(2)))
+    assert len(df) == 2
+    assert not any(df.dtypes == object)
+
+
+def test_split_features_target_two_rows():
+    df = mp.encode_data(mp.clean_data(make_df(2)))
+    X, y = mp.split_features_target(df)
+    assert len(X) == len(y) == 2
+
+
+def test_split_data_invalid_test_size():
+    X = pd.DataFrame({"a": range(10)})
+    y = pd.Series([0, 1] * 5)
+    with pytest.raises(ValueError):
+        mp.split_data(X, y, test_size=1.5)
+
+
+def test_prepare_data_missing_file(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        mp.prepare_data(str(tmp_path / "absent.csv"), str(tmp_path / "s.joblib"))
+
+
+def test_train_model_mismatched_lengths():
+    with pytest.raises(ValueError):
+        mp.train_model(np.zeros((5, 2)), np.array([0, 1, 0]))
+
+
+def test_evaluate_model_perfect_and_worst():
+    y = np.array([1, 0, 1, 0])
+    assert mp.evaluate_model(_Perfect(), np.zeros((4, 1)), y) == 1.0
+    assert mp.evaluate_model(_Perfect(), np.zeros((4, 1)), 1 - y) == 0.0
+
+
+def test_save_model_unwritable_path(tmp_path):
+    with pytest.raises(OSError):
+        mp.save_model(_Perfect(), str(tmp_path / "no_dir" / "m.joblib"))
