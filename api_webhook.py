@@ -1,6 +1,7 @@
 import asyncio
 import hashlib
 import hmac
+import json
 import os
 import subprocess  # nosec B404
 import sys
@@ -10,6 +11,7 @@ from fastapi import FastAPI, HTTPException, Request
 app = FastAPI()
 
 SECRET = os.environ.get("WEBHOOK_SECRET", "changeme")
+BRANCH_REF = "refs/heads/main"
 DEPLOYMENT = "all/ml-pipeline-all"
 
 
@@ -40,6 +42,9 @@ async def webhook(request: Request):
     if event == "ping":
         return {"message": "pong"}
     if event == "push":
+        payload = json.loads(body or b"{}")
+        if payload.get("ref") != BRANCH_REF:
+            return {"message": "branche ignorée"}
         await asyncio.to_thread(trigger_deployment, DEPLOYMENT)
         return {"message": f"{DEPLOYMENT} déclenché"}
     return {"message": f"événement ignoré : {event}"}
