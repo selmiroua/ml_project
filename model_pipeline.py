@@ -5,6 +5,7 @@ load_data -> clean_data -> encode_data -> split_features_target
 -> split_data -> scale_data.
 prepare_data() les enchaîne toutes.
 """
+
 import joblib
 import pandas as pd
 from sklearn.ensemble import RandomForestClassifier

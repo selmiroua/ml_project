@@ -1,4 +1,22 @@
+# environnement virtuel
 venv/
-__pycache__/
+.venv/
+
+# données volumineuses
+*.csv
+data/
+
+# modèles générés
 *.joblib
+*.pkl
+mlruns/
+
+# config sensible
+.env
+*.env
+*.token
+
+# divers
+__pycache__/
+.pytest_cache/
 .ipynb_checkpoints/
