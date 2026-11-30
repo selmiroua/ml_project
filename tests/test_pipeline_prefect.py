@@ -26,6 +26,23 @@ def test_files_limited_to_project():
     assert pp.FILES == ["model_pipeline.py", "main.py", "pipeline_prefect.py"]
 
 
+# ---------- git_sync ----------
+def test_git_sync_pull_when_repo_exists(monkeypatch):
+    calls = _capture(monkeypatch)
+    monkeypatch.setattr(pp.os.path, "isdir", lambda p: True)
+    pp.git_sync.fn()
+    assert calls == [["git", "pull", "--ff-only", "origin", "main"]]
+
+
+def test_git_sync_clones_when_no_repo(monkeypatch):
+    calls = _capture(monkeypatch)
+    monkeypatch.setattr(pp.os.path, "isdir", lambda p: False)
+    pp.git_sync.fn()
+    assert calls[0] == ["git", "init"]
+    assert calls[1][:3] == ["git", "remote", "add"]
+    assert calls[2] == ["git", "pull", "origin", "main"]
+
+
 # ---------- Tasks : dépendances et code ----------
 def test_install_dependencies(monkeypatch):
     calls = _capture(monkeypatch)
@@ -88,12 +105,27 @@ def test_task_evaluate(monkeypatch):
     assert pp.task_evaluate.fn("MODEL", "Xte", "yte") == {"acc": 0.9}
 
 
-def test_task_predict():
+def test_task_predict_writes_csv(tmp_path):
     class FakeModel:
         def predict(self, X):
             return [1, 0]
 
-    assert pp.task_predict.fn(FakeModel(), "Xte") == [1, 0]
+    out = tmp_path / "predictions.csv"
+    assert pp.task_predict.fn(FakeModel(), "Xte", str(out)) == [1, 0]
+    assert out.read_text().split() == ["prediction", "1", "0"]
+
+
+def test_clean_artifacts_removes_files(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    for name in pp.GENERATED:
+        (tmp_path / name).write_text("x")
+    pp.clean_artifacts.fn()
+    assert not any((tmp_path / n).exists() for n in pp.GENERATED)
+
+
+def test_clean_artifacts_when_nothing_to_clean(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    pp.clean_artifacts.fn()  # ne doit pas lever d'erreur
 
 
 # ---------- Flows : ordre des appels ----------
@@ -106,6 +138,7 @@ def _fake_tasks(monkeypatch, order):
         return f
 
     for name in [
+        "git_sync",
         "install_dependencies",
         "format_code",
         "quality_code",
@@ -114,6 +147,7 @@ def _fake_tasks(monkeypatch, order):
         "task_save",
         "task_evaluate",
         "task_predict",
+        "clean_artifacts",
     ]:
         monkeypatch.setattr(pp, name, make(name))
     monkeypatch.setattr(pp, "task_prepare", make("task_prepare", DATA))
@@ -156,12 +190,20 @@ def test_predict_flow_order(monkeypatch):
     assert order == ["task_prepare", "task_load", "task_predict"]
 
 
-def test_all_flow_runs_code_before_data(monkeypatch):
+def test_clean_flow(monkeypatch):
+    order = []
+    _fake_tasks(monkeypatch, order)
+    pp.clean_flow.fn()
+    assert order == ["clean_artifacts"]
+
+
+def test_all_flow_git_first_then_code_before_data(monkeypatch):
     order = []
     _fake_tasks(monkeypatch, order)
     monkeypatch.setattr(pp, "code_flow", lambda: order.append("code_flow"))
     pp.all_flow.fn()
     assert order == [
+        "git_sync",
         "install_dependencies",
         "code_flow",
         "task_prepare",
@@ -169,3 +211,16 @@ def test_all_flow_runs_code_before_data(monkeypatch):
         "task_save",
         "task_evaluate",
     ]
+
+
+def test_flows_registry():
+    assert set(pp.FLOWS) == {
+        "install",
+        "code",
+        "train",
+        "entrainement",
+        "evaluate",
+        "predict",
+        "clean",
+        "all",
+    }

@@ -8,6 +8,7 @@ from pipeline_prefect import (
     predict_flow,
     code_flow,
     install_flow,
+    clean_flow,
 )
 
 TZ = "Africa/Tunis"
@@ -40,6 +41,9 @@ evaluate_dep = evaluate_flow.to_deployment(
 install_dep = install_flow.to_deployment(
     name="ml-pipeline-install", tags=["setup", "mlops"]
 )
+clean_dep = clean_flow.to_deployment(
+    name="ml-pipeline-clean", tags=["maintenance", "mlops"]
+)
 
 # Vérification du code : lancement manuel
 code_dep = code_flow.to_deployment(
@@ -47,4 +51,12 @@ code_dep = code_flow.to_deployment(
 )
 
 if __name__ == "__main__":
-    serve(all_dep, train_dep, predict_dep, evaluate_dep, install_dep, code_dep)
+    serve(
+        all_dep,
+        train_dep,
+        predict_dep,
+        evaluate_dep,
+        install_dep,
+        clean_dep,
+        code_dep,
+    )

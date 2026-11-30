@@ -18,7 +18,7 @@ def test_train_every_monday_3am_tunis():
     assert _cron(dp.train_dep) == ("0 3 * * 1", "Africa/Tunis")
 
 
-def test_predict_every_hour():
+def test_predict_every_hour_tunis():
     assert dp.predict_dep.name == "ml-pipeline-predict"
     assert _cron(dp.predict_dep) == ("0 * * * *", "Africa/Tunis")
 
@@ -34,6 +34,11 @@ def test_install_manual_only():
     assert not dp.install_dep.schedules
 
 
+def test_clean_manual_only():
+    assert dp.clean_dep.name == "ml-pipeline-clean"
+    assert not dp.clean_dep.schedules
+
+
 def test_code_manual_only():
     assert dp.code_dep.name == "ml-pipeline-code"
     assert not dp.code_dep.schedules
@@ -44,8 +49,15 @@ def test_tags():
     assert "full-pipeline" in dp.all_dep.tags
     assert "training" in dp.train_dep.tags
     assert "prediction" in dp.predict_dep.tags
+    assert "maintenance" in dp.clean_dep.tags
     assert "code-quality" in dp.code_dep.tags
-    assert all("mlops" in d.tags for d in [
-        dp.all_dep, dp.train_dep, dp.predict_dep,
-        dp.evaluate_dep, dp.install_dep, dp.code_dep,
-    ])
+    deps = [
+        dp.all_dep,
+        dp.train_dep,
+        dp.predict_dep,
+        dp.evaluate_dep,
+        dp.install_dep,
+        dp.clean_dep,
+        dp.code_dep,
+    ]
+    assert all("mlops" in d.tags for d in deps)

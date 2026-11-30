@@ -32,8 +32,7 @@ def test_verify_signature_valid_and_invalid():
 
 
 def test_missing_signature_rejected():
-    r = client.post("/webhook", content=b"{}")
-    assert r.status_code == 401
+    assert client.post("/webhook", content=b"{}").status_code == 401
 
 
 def test_invalid_signature_rejected():

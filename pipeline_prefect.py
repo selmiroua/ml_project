@@ -1,7 +1,9 @@
 import argparse
+import os
 import subprocess
 import sys
 
+import pandas as pd
 from prefect import flow, task
 
 from model_pipeline import (
@@ -14,11 +16,25 @@ from model_pipeline import (
 
 # RQ étape 04 : ne cibler que ces 3 fichiers
 FILES = ["model_pipeline.py", "main.py", "pipeline_prefect.py"]
+REPO_URL = "https://github.com/selmiroua/ml_project.git"
+GENERATED = ["model.joblib", "scaler.joblib", "predictions.csv"]
 
 
 def run_cmd(cmd):
     """Exécute une commande et lève une erreur si elle échoue."""
     subprocess.run(cmd, check=True)
+
+
+# ---------- Étape 06 : récupération du projet ----------
+@task(name="Récupérer le projet")
+def git_sync():
+    """Clone ou met à jour le dépôt avant toute autre étape."""
+    if os.path.isdir(".git"):
+        run_cmd(["git", "pull", "--ff-only", "origin", "main"])
+    else:
+        run_cmd(["git", "init"])
+        run_cmd(["git", "remote", "add", "origin", REPO_URL])
+        run_cmd(["git", "pull", "origin", "main"])
 
 
 # ---------- Étape 02 (2.1) : tasks ----------
@@ -75,8 +91,17 @@ def task_evaluate(model, X_test, y_test):
 
 
 @task(name="Prédiction")
-def task_predict(model, X_test):
-    return model.predict(X_test)
+def task_predict(model, X_test, output="predictions.csv"):
+    preds = model.predict(X_test)
+    pd.DataFrame({"prediction": preds}).to_csv(output, index=False)
+    return preds
+
+
+@task(name="Nettoyer les fichiers générés")
+def clean_artifacts():
+    for name in GENERATED:
+        if os.path.exists(name):
+            os.remove(name)
 
 
 # ---------- Étape 02 (2.2) : flows ----------
@@ -114,8 +139,14 @@ def predict_flow():
     return task_predict(model, X_test)
 
 
+@flow(name="clean")
+def clean_flow():
+    clean_artifacts()
+
+
 @flow(name="all")
 def all_flow():
+    git_sync()
     install_dependencies()
     code_flow()
     X_train, X_test, y_train, y_test = task_prepare()
@@ -132,6 +163,7 @@ FLOWS = {
     "entrainement": train_flow,
     "evaluate": evaluate_flow,
     "predict": predict_flow,
+    "clean": clean_flow,
     "all": all_flow,
 }
 
