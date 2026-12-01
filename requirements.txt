@@ -4,8 +4,6 @@ scikit-learn
 matplotlib
 joblib
 mlflow
-fastapi
-uvicorn
 jupyter
 prefect
 black
@@ -14,3 +12,5 @@ bandit
 pytest
 httpx
 
+fastapi==0.150.0
+uvicorn==0.54.0
