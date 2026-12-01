@@ -11,6 +11,6 @@ flake8
 bandit
 pytest
 httpx
-cc
+
 fastapi==0.150.0
 uvicorn==0.54.0
